@@ -247,6 +247,39 @@ void main() {
     await hub.start();
     expect(logs.where((l) => l.contains('access_token=')), isEmpty);
   });
+  test('token is not in the log or the error when the socket cannot be opened',
+      () async {
+    final real = await HttpServer.bind('localhost', 0);
+    addTearDown(() => real.close(force: true));
+    real.listen((r) async {
+      if (r.uri.path.endsWith('negotiate')) {
+        r.response.write(
+          jsonEncode({
+            'negotiateVersion': 0,
+            'connectionId': 'x',
+            'availableTransports': [
+              {
+                'transport': 'WebSockets',
+                'transferFormats': ['Text'],
+              },
+            ],
+          }),
+        );
+        await r.response.close();
+      } else {
+        (await r.response.detachSocket(writeHeaders: false)).destroy();
+      }
+    });
+    s.serviceUrl = (_) => 'http://localhost:${real.port}/client/?hub=l';
+    Object? error;
+    try {
+      await hub.start();
+    } catch (e) {
+      error = e;
+    }
+    expect(error, isNotNull);
+    expect([...logs, '$error'].where((l) => l.contains('access_token=')), isEmpty);
+  });
   test('send queue stopped right after a send', () async {
     final q = TransportSendQueue(transport: _Fake());
     q.send('a').ignore();

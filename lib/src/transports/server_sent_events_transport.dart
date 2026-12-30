@@ -67,7 +67,7 @@ class ServerSentEventsTransport implements Transport {
     SseChannel channel;
     try {
       channel = SseChannel.connect(Uri.parse(url!));
-      _log(LogLevel.information, 'SSE connected to $url');
+      _log(LogLevel.information, 'SSE connected to ${url.split('?').first}');
       opened = true;
       _sseChannel = channel;
       completer.complete();

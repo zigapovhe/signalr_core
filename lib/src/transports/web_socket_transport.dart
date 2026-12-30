@@ -61,7 +61,12 @@ class WebSocketTransport implements Transport {
 
     url = url!.replaceFirst(RegExp(r'^http'), 'ws');
 
-    _channel = await platform.connect(Uri.parse(url), client: _client!);
+    try {
+      _channel = await platform.connect(Uri.parse(url), client: _client!);
+    } catch (e) {
+      // the error text can hold the url, and its query the access token
+      throw Exception(e.toString().replaceAll(RegExp(r'\?\S+'), ''));
+    }
 
     // the query holds the access token
     _logging(LogLevel.information,
