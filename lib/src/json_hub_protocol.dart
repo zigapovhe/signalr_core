@@ -172,14 +172,17 @@ class JsonHubProtocol implements HubProtocol {
   }
 }
 
+Map<String, String>? _headersFromJson(Map<String, dynamic> json) =>
+    (json['headers'] as Map?)?.cast<String, String>();
+
 extension InvocationMessageExtensions on InvocationMessage {
   static InvocationMessage fromJson(Map<String, dynamic> json) {
     return InvocationMessage(
       target: json['target'] as String?,
       arguments: json['arguments'] as List?,
-      headers: json['headers'] as Map<String, String>?,
+      headers: _headersFromJson(json),
       invocationId: json['invocationId'] as String?,
-      streamIds: json['streamIds'] as List<String>?,
+      streamIds: (json['streamIds'] as List?)?.cast<String>(),
     );
   }
 
@@ -210,7 +213,7 @@ extension StreamItemMessageExtensions on StreamItemMessage {
   static StreamItemMessage fromJson(Map<String, dynamic> json) {
     return StreamItemMessage(
       item: json['item'] as dynamic,
-      headers: json['headers'] as Map<String, String>?,
+      headers: _headersFromJson(json),
       invocationId: json['invocationId'] as String?,
     );
   }
@@ -238,7 +241,7 @@ extension CompletionMessageExtensions on CompletionMessage {
     return CompletionMessage(
       result: json['result'],
       error: json['error'] as String?,
-      headers: json['headers'] as Map<String, String>?,
+      headers: _headersFromJson(json),
       invocationId: json['invocationId'] as String?,
     );
   }
@@ -247,8 +250,8 @@ extension CompletionMessageExtensions on CompletionMessage {
     return {
       'type': type?.value,
       'invocationId': invocationId,
-      'result': result,
-      'error': error,
+      // the server rejects a completion that has both
+      if (error != null) 'error': error else 'result': result,
     };
   }
 }
@@ -267,7 +270,10 @@ extension PingMessageExtensions on PingMessage {
 
 extension CloseMessageExtensions on CloseMessage {
   static CloseMessage fromJson(Map<String, dynamic> json) {
-    return CloseMessage(error: json['error'] as String?);
+    return CloseMessage(
+      error: json['error'] as String?,
+      allowReconnect: json['allowReconnect'] as bool?,
+    );
   }
 
   Map<String, dynamic> toJson() {

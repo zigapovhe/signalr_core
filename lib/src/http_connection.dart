@@ -496,15 +496,19 @@ class HttpConnection implements Connection {
     }
   }
 
-  static String _resolveNegotiateUrl(String url) {
+  String _resolveNegotiateUrl(String url) {
     final index = url.indexOf('?');
     var negotiateUrl = url.substring(0, index == -1 ? url.length : index);
     if (negotiateUrl[negotiateUrl.length - 1] != '/') {
       negotiateUrl += '/';
     }
     negotiateUrl += 'negotiate';
-    negotiateUrl += index == -1 ? '' : url.substring(index);
-    return negotiateUrl;
+    final query = index == -1 ? '' : url.substring(index + 1);
+    if (!Uri.splitQueryString(query).containsKey('negotiateVersion')) {
+      return '$negotiateUrl?${query.isEmpty ? '' : '$query&'}'
+          'negotiateVersion=$negotiateVersion';
+    }
+    return '$negotiateUrl?$query';
   }
 
   Future<void> _startTransport({String? url, TransferFormat? transferFormat}) {
@@ -614,6 +618,14 @@ class HttpConnection implements Connection {
         }
       }
     }
+
+    throw Exception(
+      transportExceptions.isEmpty
+          ? 'None of the transports supported by the client are supported by '
+              'the server.'
+          : 'Unable to connect to the server with any of the available '
+              'transports. ${transportExceptions.join(' ')}',
+    );
   }
 
   dynamic _resolveTransportOrError(
@@ -729,7 +741,9 @@ class TransportSendQueue {
 
   Future<void>? stop() {
     _executing = false;
-    _sendBufferedData.complete();
+    if (!_sendBufferedData.isCompleted) {
+      _sendBufferedData.complete();
+    }
     return _sendLoopPromise;
   }
 

@@ -63,7 +63,9 @@ class WebSocketTransport implements Transport {
 
     _channel = await platform.connect(Uri.parse(url), client: _client!);
 
-    _logging(LogLevel.information, 'WebSocket connected to $url.');
+    // the query holds the access token
+    _logging(LogLevel.information,
+        'WebSocket connected to ${url.split('?').first}.');
     opened = true;
 
     _streamSubscription = _channel?.stream.listen((data) {
@@ -137,8 +139,9 @@ class WebSocketTransport implements Transport {
               '$closeCode ($closeReason).',
             ),
           );
+        } else {
+          onclose!(null);
         }
-        onclose!(null);
       }
     }
   }

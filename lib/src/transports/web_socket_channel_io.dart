@@ -41,6 +41,10 @@ Future<WebSocketChannel> connect(
     });
 
   var response = await client.send(request);
+  if (response.statusCode != HttpStatus.switchingProtocols) {
+    throw WebSocketException(
+        'The server refused the WebSocket (status ${response.statusCode}).');
+  }
   var socket = await (response as IOStreamedResponse).detachSocket();
 
   ws = WebSocket.fromUpgradedSocket(

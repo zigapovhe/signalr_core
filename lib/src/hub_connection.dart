@@ -179,7 +179,8 @@ class HubConnection {
     _receivedHandshakeResponse = false;
 
     _handshakeCompleter = Completer();
-    final handshakeFuture = _handshakeCompleter.future;
+    // ignored so a failure before the await below isn't reported as unhandled
+    final handshakeFuture = _handshakeCompleter.future..ignore();
 
     // Set up the promise before any connection is (re)started otherwise it
     // could race with received messages
@@ -236,7 +237,7 @@ class HubConnection {
       // HttpConnection.stop() should not complete until after the onclose
       // callback is invoked. This will transition the HubConnection to
       //the disconnected state before HttpConnection.stop() completes.
-      await _connection.stop(exception: e as Exception);
+      await _connection.stop(exception: e is Exception ? e : Exception(e.toString()));
       rethrow;
     }
   }
@@ -1092,30 +1093,28 @@ class HubConnection {
   void _invokeClientMethod(InvocationMessage invocationMessage) {
     final methods = _methods[invocationMessage.target!.toLowerCase()];
 
+    if (invocationMessage.invocationId != null) {
+      // Handlers can't return a value here, so tell the server instead of
+      // leaving it waiting for the result.
+      _sendWithProtocol(CompletionMessage(
+        invocationId: invocationMessage.invocationId,
+        error: 'Client didn\'t provide a result.',
+      )).ignore();
+    }
+
     if (methods != null) {
-      try {
-        for (var method in methods) {
+      // a copy, because a handler may remove itself
+      for (var method in List.of(methods)) {
+        try {
           method(invocationMessage.arguments);
+        } catch (e) {
+          _logger!(
+            LogLevel.error,
+            'A callback for the method '
+            '${invocationMessage.target!.toLowerCase()} '
+            'threw error \'${e.toString()}\'.',
+          );
         }
-      } catch (e) {
-        _logger!(
-          LogLevel.error,
-          'A callback for the method '
-          '${invocationMessage.target!.toLowerCase()} '
-          'threw error \'${e.toString()}\'.',
-        );
-      }
-
-      if (invocationMessage.invocationId != null) {
-        // This is not supported in v1. So we return an error to avoid
-        //blocking the server waiting for the response.
-        final message =
-            'Server requested a response, which is not supported in '
-            'this version of the client.';
-        _logger!(LogLevel.error, message);
-
-        // We don't want to wait on the stop itself.
-        _stopFuture = _stopInternal(exception: Exception(message));
       }
     } else {
       _logger!(
