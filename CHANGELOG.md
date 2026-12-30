@@ -45,3 +45,9 @@
 ## 1.1.2
 
 - Updated packages
+
+## 1.1.3
+
+- Fixed reconnecting after a lost connection
+- Access token is no longer written to logs or errors
+- Updated packages
